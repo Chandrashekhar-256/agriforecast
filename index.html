@@ -3,14 +3,124 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Weather App</title>
-  <link rel="stylesheet" href="style.css" />
+  <title>Smart Weather App 🌾</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Poppins", sans-serif;
+    }
+
+    body {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      background: linear-gradient(to bottom, #89f7fe, #66a6ff);
+      transition: background 1s ease-in-out;
+    }
+
+    .weather-container {
+      width: 90%;
+      max-width: 420px;
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 20px;
+      padding: 20px;
+      box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+      text-align: center;
+      backdrop-filter: blur(15px);
+      animation: fadeIn 1s ease-in-out;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 15px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-20px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .search-box {
+      display: flex;
+      justify-content: center;
+      width: 100%;
+      gap: 8px;
+    }
+
+    .search-box input {
+      padding: 10px;
+      border-radius: 8px;
+      border: none;
+      width: 65%;
+      font-size: 16px;
+      outline: none;
+    }
+
+    .search-box button {
+      background: #0077ff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+      transition: background 0.3s;
+    }
+
+    .search-box button:hover { background: #005fcc; }
+
+    .weather-card img {
+      width: 100px;
+      height: 100px;
+      margin: 10px 0;
+      animation: float 2s ease-in-out infinite;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-5px); }
+    }
+
+    h1, h2, p {
+      margin: 5px 0;
+      color: white;
+      text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .extra-info {
+      margin-top: 10px;
+      font-size: 15px;
+      color: white;
+    }
+
+    #farmerMessage {
+      font-weight: bold;
+      padding: 8px 12px;
+      border-radius: 10px;
+      margin-top: 8px;
+      background: rgba(255,255,255,0.25);
+      color: #fff;
+      text-shadow: 1px 1px 2px rgba(0,0,0,0.4);
+    }
+
+    canvas {
+      margin-top: 15px;
+      background: rgba(255, 255, 255, 0.15);
+      border-radius: 10px;
+      padding: 10px;
+      width: 100% !important;
+      height: 200px !important;
+    }
+  </style>
 </head>
 <body>
   <div class="weather-container">
     <div class="search-box">
       <input type="text" id="cityInput" placeholder="Enter city name..." />
       <button id="searchBtn">🔍</button>
+      <button id="locBtn">📍</button>
     </div>
 
     <div class="weather-card" id="weatherCard">
@@ -22,9 +132,148 @@
         <p>💧 Humidity: <span id="humidity">--%</span></p>
         <p>🌬️ Wind: <span id="wind">-- km/h</span></p>
       </div>
+      <p id="farmerMessage">Enter a city or use GPS to start.</p>
     </div>
+
+    <canvas id="weatherChart"></canvas>
   </div>
 
-  <script src="script.js"></script>
+  <script>
+    const apiKey = "e481c75727574b995fff0d16037a3fb7"; // real API key
+    const searchBtn = document.getElementById("searchBtn");
+    const cityInput = document.getElementById("cityInput");
+    const locBtn = document.getElementById("locBtn");
+    const chartCanvas = document.getElementById("weatherChart");
+    const farmerMessage = document.getElementById("farmerMessage");
+    let weatherChart;
+
+    // 🔍 Fetch weather by city name
+    async function fetchWeather(city) {
+      try {
+        const response = await fetch(
+          `https://api.openweathermap.org/data/2.5/forecast?q=${city}&units=metric&appid=${apiKey}`
+        );
+        if (!response.ok) throw new Error("City not found");
+        const data = await response.json();
+        displayWeather(data);
+      } catch (error) {
+        farmerMessage.textContent = "⚠️ Failed to fetch forecast. Check city or GPS.";
+        console.error(error);
+      }
+    }
+
+    //  Fetch weather using  GPS
+    function getLocationWeather() {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          async (pos) => {
+            const { latitude, longitude } = pos.coords;
+            try {
+              const response = await fetch(
+                `https://api.openweathermap.org/data/2.5/forecast?lat=${latitude}&lon=${longitude}&units=metric&appid=${apiKey}`
+              );
+              const data = await response.json();
+              displayWeather(data);
+            } catch (error) {
+              farmerMessage.textContent = "⚠️ Failed to fetch location data.";
+            }
+          },
+          () => {
+            farmerMessage.textContent = "🚫 GPS access denied.";
+          }
+        );
+      } else {
+        alert("Geolocation not supported by your browser.");
+      }
+    }
+
+    // 🌦️ Display weather and give farmer advice
+    function displayWeather(data) {
+      const current = data.list[0];
+      document.getElementById("cityName").textContent = data.city.name;
+      document.getElementById("temperature").textContent = `${current.main.temp.toFixed(1)}°C`;
+      document.getElementById("weatherDescription").textContent = current.weather[0].description;
+      document.getElementById("humidity").textContent = `${current.main.humidity}%`;
+      document.getElementById("wind").textContent = `${current.wind.speed} km/h`;
+      document.getElementById("weatherIcon").src =
+        `https://openweathermap.org/img/wn/${current.weather[0].icon}@2x.png`;
+
+      const temp = current.main.temp;
+      const humidity = current.main.humidity;
+      const rainExpected = data.list.some((item) =>
+        item.weather[0].main.toLowerCase().includes("rain")
+      );
+
+      // 🌾 Farmer advice 
+      if (rainExpected) {
+        farmerMessage.textContent = "🌧️ Rain expected — no need to water crops today.";
+      } else if (humidity > 80) {
+        farmerMessage.textContent = "💧 High humidity — reduce watering.";
+      } else if (temp > 30) {
+        farmerMessage.textContent = "☀️ Hot day — water crops early morning or evening.";
+      } else if (temp < 20) {
+        farmerMessage.textContent = "🌤️ Mild weather — normal watering is fine.";
+      } else {
+        farmerMessage.textContent = "✅ Good day for watering as per normal schedule.";
+      }
+
+      //  background color
+      if (temp > 30)
+        document.body.style.background = "linear-gradient(to bottom, #ff9966, #ff5e62)";
+      else if (temp > 20)
+        document.body.style.background = "linear-gradient(to bottom, #89f7fe, #66a6ff)";
+      else
+        document.body.style.background = "linear-gradient(to bottom, #83a4d4, #b6fbff)";
+
+      // Weekly chart
+      const labels = data.list.filter((_, i) => i % 8 === 0).map((i) => {
+        const d = new Date(i.dt * 1000);
+        return d.toLocaleDateString("en-US", { weekday: "short" });
+      });
+      const temps = data.list.filter((_, i) => i % 8 === 0).map((i) => i.main.temp);
+      renderChart(labels, temps);
+    }
+
+    // 📊  weather trend
+    function renderChart(labels, temps) {
+      if (weatherChart) weatherChart.destroy();
+      weatherChart = new Chart(chartCanvas, {
+        type: "line",
+        data: {
+          labels,
+          datasets: [{
+            label: "Avg Temp (°C)",
+            data: temps,
+            borderColor: "#fff",
+            backgroundColor: "rgba(255,255,255,0.2)",
+            fill: true,
+            tension: 0.4,
+          }],
+        },
+        options: {
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { ticks: { color: "#fff" } },
+            y: { ticks: { color: "#fff" } },
+          },
+        },
+      });
+    }
+
+    // 🎯 Event listeners
+    searchBtn.addEventListener("click", () => {
+      const city = cityInput.value.trim();
+      if (city) fetchWeather(city);
+    });
+    cityInput.addEventListener("keypress", (e) => {
+      if (e.key === "Enter") fetchWeather(cityInput.value.trim());
+    });
+    locBtn.addEventListener("click", getLocationWeather);
+
+    window.onload = () => {
+      farmerMessage.textContent = "🌍 Fetching weather using GPS...";
+      getLocationWeather();
+    };
+  </script>
 </body>
 </html>
